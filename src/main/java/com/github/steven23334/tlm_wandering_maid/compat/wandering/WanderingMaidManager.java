@@ -4,6 +4,7 @@ import com.github.steven23334.tlm_wandering_maid.compat.state.MaidMovementContro
 import com.github.steven23334.tlm_wandering_maid.config.WanderingMaidConfig;
 import com.github.steven23334.tlm_wandering_maid.mixin.accessor.EntityMaidTameInvoker;
 import com.github.steven23334.tlm_wandering_maid.network.OpenWanderingMaidRequestS2CPacket;
+import com.github.steven23334.tlm_wandering_maid.network.WanderingMaidSync;
 import com.github.tartaricacid.touhoulittlemaid.entity.info.ServerCustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.ChatFormatting;
@@ -38,6 +39,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -73,6 +75,13 @@ public final class WanderingMaidManager {
         if (event.getEntity() instanceof EntityMaid maid && !maid.level().isClientSide
                 && WanderingMaidData.isSpecial(maid) && !WanderingMaidData.mayAccept(maid)) {
             enforceWildState(maid);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            WanderingMaidSync.send(player);
         }
     }
 

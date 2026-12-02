@@ -65,6 +65,7 @@ public record UpdateWanderingSkinPoolC2SPacket(List<String> selectedModels) impl
             }
             WanderingMaidSavedData.get(player.getServer().overworld())
                     .setSkinPool(player.getUUID(), validated);
+            WanderingMaidSync.send(player);
         });
     }
 

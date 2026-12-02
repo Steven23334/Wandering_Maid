@@ -35,6 +35,7 @@ public record UpdateWanderingMaidToggleC2SPacket(boolean enabled) implements Cus
             if (context.player() instanceof ServerPlayer player && player.getServer() != null) {
                 WanderingMaidSavedData.get(player.getServer().overworld())
                         .setEnabledFor(player.getUUID(), message.enabled);
+                WanderingMaidSync.send(player);
             }
         });
     }

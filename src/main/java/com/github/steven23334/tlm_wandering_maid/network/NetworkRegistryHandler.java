@@ -23,13 +23,17 @@ public final class NetworkRegistryHandler {
                 OpenWanderingMaidRequestS2CPacket.STREAM_CODEC,
                 OpenWanderingMaidRequestS2CPacket::handle);
         registrar.playToClient(
-                OpenWanderingSkinPoolS2CPacket.TYPE,
-                OpenWanderingSkinPoolS2CPacket.STREAM_CODEC,
-                OpenWanderingSkinPoolS2CPacket::handle);
+                SyncWanderingMaidStateS2CPacket.TYPE,
+                SyncWanderingMaidStateS2CPacket.STREAM_CODEC,
+                SyncWanderingMaidStateS2CPacket::handle);
         registrar.playToServer(
                 WanderingMaidDecisionC2SPacket.TYPE,
                 WanderingMaidDecisionC2SPacket.STREAM_CODEC,
                 WanderingMaidDecisionC2SPacket::handle);
+        registrar.playToServer(
+                RequestWanderingMaidStateC2SPacket.TYPE,
+                RequestWanderingMaidStateC2SPacket.STREAM_CODEC,
+                RequestWanderingMaidStateC2SPacket::handle);
         registrar.playToServer(
                 UpdateWanderingSkinPoolC2SPacket.TYPE,
                 UpdateWanderingSkinPoolC2SPacket.STREAM_CODEC,

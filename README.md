@@ -3,7 +3,7 @@
 [![Available on GitHub](https://wsrv.nl/?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fnpm%2F%40intergrav%2Fdevins-badges%403%2Fassets%2Fcozy%2Favailable%2Fgithub_vector.svg&n=-1)](https://github.com/Steven23334/Wandering_Maid)
 [![Available for Touhou Little Maid](https://cdn.modrinth.com/data/cached_images/ea5dc160571134bd0ea89ac52075b542fb331e46_0.webp)](https://modrinth.com/project/R0bDWFAW)
 
-This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wandering maids who seek you out in the wild, wandering traders who bring maids to market, and a craftable book for managing your personal wandering-maid toggle and skin pool.
+This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wandering maids who seek you out in the wild, wandering traders who bring maids to market, and a dedicated Wandering Maid page in **Steven's Configuration Book** for managing your personal wandering-maid toggle and skin pool.
 (This mod is derived from [Touhou Little Maid: Love & Loathe](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid-love-loathe).)
 
 ## ✨ Features
@@ -18,11 +18,11 @@ This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wanderin
 - Rejected maids are cleaned up after a configurable delay (30 seconds by default) instead of piling up in the world.
 - Killing her before adoption makes her drop 3–5 random items.
 - Adoption gifts and death drops have separate on/off switches and share the same item blacklist/whitelist.
-- Each player has an independent spawn timer and a personal on/off toggle. The toggle is controlled from the Wandering Maid Book; players who never changed it use the server's `defaultEnabled` value.
+- Each player has an independent spawn timer and a personal on/off toggle. The toggle is on the Wandering Maid page of Steven's Configuration Book; players who never changed it use the server's `defaultEnabled` value.
 
 ### Wandering Trader Maid Trading
 
-- While trader maid trading is enabled, wandering traders also receive four extra offers: **Wandering Maid Book** (2 emeralds), **Shrine** (5–6 emeralds), **Soul Spell** (1 emerald), and **Ultramarine Orb Elixir** (25 emeralds, unbreakable).
+- While trader maid trading is enabled, wandering traders also receive four extra offers: **Steven's Configuration Book** (2 emeralds), **Shrine** (5–6 emeralds), **Soul Spell** (1 emerald), and **Ultramarine Orb Elixir** (25 emeralds, unbreakable).
 - If stocking is enabled, 1–3 maids for sale appear leashed near the trader.
 - A **Maid Trade** button appears on the merchant screen and opens a two-column, paged market:
   - **For Sale** — buy a maid with emeralds. She walks to you, sits down, and greets her new owner. Creative mode buys for free; your maid limit still applies.
@@ -30,12 +30,12 @@ This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wanderin
 - After the last maid is bought, the trader can restock a limited number of times (1 by default), bringing 1–3 new maids.
 - If the trader dies, stock maids become ownerless free maids by default (configurable to delete them instead). If the trader despawns without dying, the stock maids are removed.
 
-### Wandering Maid Book & Skin Pool
+### Steven's Configuration Book & Skin Pool
 
-- Crafted shapeless from **Book and Quill + Emerald**. While trader maid trading is enabled, wandering traders also sell it for 2 emeralds.
-- Using it opens the skin pool screen: click a model to add or remove it, preview it, and see the selected count. The selection is saved when the screen closes and is stored per player.
+- **Steven's Configuration Book** is provided by Steven's Mod API. This mod adds a **Wandering Maid** page to it, with the personal toggle and the skin pool entry on the same page.
+- The book is craftable shapeless from **Book and Quill + Emerald** (recipe added by this mod), sold by wandering traders for 2 emeralds while trader maid trading is enabled, and available in the API creative tab.
+- On the Wandering Maid page, the toggle enables or disables automatic wandering maid events for you. The **Wandering Maid Skins** button opens the skin pool screen: click a model to add or remove it, preview it, and see the selected count. The selection is saved when the screen closes and is stored per player.
 - Wandering maids use the target player's pool. A trader's stock uses the pool of the player who first initialized that trader. If the pool is empty, the default model is used.
-- The checkbox on the screen toggles your personal wandering-maid events; players who have never changed it use the server's `defaultEnabled` setting.
 
 ## 🎯 Purpose
 
@@ -49,7 +49,7 @@ This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wanderin
 - **Minecraft**: 1.21.1
 - **NeoForge**: 21.1.209 or newer
 - **Touhou Little Maid**: required (developed against 1.5.3) — [CurseForge](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid)
-- **Steven's Mod API**: 1.0.0 or newer, required and not bundled — [GitHub](https://github.com/Steven23334/Steven_Mod_API)
+- **Steven's Mod API**: 1.2.0 or newer, required and not bundled — [GitHub](https://github.com/Steven23334/Steven_Mod_API)
 
 ## 🔧 Installation
 
@@ -146,7 +146,7 @@ Both mods provide their own config screens with feature toggles for maid behavio
 [![可在 GitHub 上获取](https://wsrv.nl/?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fnpm%2F%40intergrav%2Fdevins-badges%403%2Fassets%2Fcozy%2Favailable%2Fgithub_vector.svg&n=-1)](https://github.com/Steven23334/Wandering_Maid)
 [![适用于车万女仆](https://cdn.modrinth.com/data/cached_images/ea5dc160571134bd0ea89ac52075b542fb331e46_0.webp)](https://modrinth.com/project/R0bDWFAW)
 
-这是为 **车万女仆 (Touhou Little Maid)** 开发的 NeoForge 1.21.1 拓展。它为世界带来主动寻找你的流浪女仆、带着女仆来售卖的流浪商人，以及一本用于管理个人流浪女仆开关与皮肤池的可合成书籍。
+这是为 **车万女仆 (Touhou Little Maid)** 开发的 NeoForge 1.21.1 拓展。它为世界带来主动寻找你的流浪女仆、带着女仆来售卖的流浪商人，以及 **Steven 的配置书**中用于管理个人流浪女仆开关与皮肤池的专属页面。
 （此模组为[车万女仆：爱憎分明](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid-love-loathe)的衍生品。）
 
 ## ✨ 主要功能
@@ -161,11 +161,11 @@ Both mods provide their own config screens with feature toggles for maid behavio
 - 被拒绝的流浪女仆会按配置延迟清除（默认 30 秒），不会长期堆积在世界中。
 - 如果在收留前杀死她，她会额外掉落 3~5 件随机物品。
 - 收留赠礼与死亡掉落有各自独立的开关，并共用同一份物品黑名单/白名单。
-- 每名玩家有独立的触发计时器和个人开关。个人开关在流浪女仆之书中调整；从未修改过的玩家使用服务端的 `defaultEnabled` 默认值。
+- 每名玩家有独立的触发计时器和个人开关。个人开关在 **Steven 的配置书**的流浪女仆页面中调整；从未修改过的玩家使用服务端的 `defaultEnabled` 默认值。
 
 ### 流浪商人女仆交易
 
-- 开启商人女仆交易后，流浪商人会额外出售 4 种商品：**流浪女仆之书**（2 绿宝石）、**神龛**（5~6 绿宝石）、**魂符**（1 绿宝石）、**绀珠之药**（25 绿宝石，无法破坏）。
+- 开启商人女仆交易后，流浪商人会额外出售 4 种商品：**Steven 的配置书**（2 绿宝石）、**神龛**（5~6 绿宝石）、**魂符**（1 绿宝石）、**绀珠之药**（25 绿宝石，无法破坏）。
 - 开启待售生成后，商人附近会拴着 1~3 名待售女仆。
 - 与商人交易时界面会出现 **女仆交易** 按钮，打开分页的双栏市场：
   - **待售女仆** —— 用绿宝石购买。买下的女仆会走到你身边坐下，并向新主人问好。创造模式可免费购买；仍受女仆数量上限限制。
@@ -173,12 +173,12 @@ Both mods provide their own config screens with feature toggles for maid behavio
 - 买空最后一名待售女仆后，商人可以按配置补货有限次数（默认 1 次），每次补充 1~3 名女仆。
 - 商人死亡时，默认将待售女仆释放为无主自由女仆（可配置为直接删除）。若商人未死亡而是消失，待售女仆会被移除。
 
-### 流浪女仆之书与皮肤池
+### Steven 的配置书与皮肤池
 
-- 使用 **书与笔 + 绿宝石** 无序合成。开启商人女仆交易后，流浪商人也会以 2 绿宝石出售。
-- 使用后打开皮肤池界面：点击模型即可加入/移出皮肤池，可预览模型，并显示已选数量。关闭界面时自动保存，按玩家分别存储。
+- **Steven 的配置书** 由 Steven's Mod API 提供。本模组在其中添加「流浪女仆」页面，把个人开关与皮肤池入口放在同一页。
+- 配置书可使用 **书与笔 + 绿宝石** 无序合成（配方由本模组添加）；开启商人女仆交易后，流浪商人也会以 2 绿宝石出售，并可在 API 的创造模式标签页中获取。
+- 在流浪女仆页面中，开关用于启用或关闭你自己的自动流浪女仆事件；点击 **流浪女仆皮肤** 按钮打开皮肤池界面：点击模型即可加入/移出皮肤池，可预览模型，并显示已选数量。关闭界面时自动保存，按玩家分别存储。
 - 流浪女仆会从目标玩家的皮肤池中随机抽取外观；商人的待售女仆则使用首次初始化该商人的玩家的皮肤池。若皮肤池为空，则使用默认模型。
-- 界面上的复选框可切换你的个人流浪女仆事件开关；未修改过该开关的玩家使用服务端 `defaultEnabled` 默认值。
 
 ## 🎯 模组用途
 
@@ -192,7 +192,7 @@ Both mods provide their own config screens with feature toggles for maid behavio
 - **Minecraft**：1.21.1
 - **NeoForge**：21.1.209 或更高
 - **车万女仆 (Touhou Little Maid)**：必需（基于 1.5.3 开发）—— [CurseForge](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid)
-- **Steven's Mod API**：1.0.0 或更高，必需且未打包在本模组中 —— [GitHub](https://github.com/Steven23334/Steven_Mod_API)
+- **Steven's Mod API**：1.2.0 或更高，必需且未打包在本模组中 —— [GitHub](https://github.com/Steven23334/Steven_Mod_API)
 
 ## 🔧 安装方法
 

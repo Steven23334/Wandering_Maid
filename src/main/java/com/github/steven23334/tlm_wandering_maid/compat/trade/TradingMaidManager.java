@@ -1,7 +1,7 @@
 package com.github.steven23334.tlm_wandering_maid.compat.trade;
 
 import com.github.steven23334.tlm_wandering_maid.TlmWanderingMaidMod;
-import com.github.steven23334.tlm_wandering_maid.compat.item.ModItems;
+import com.github.steven23334.steven_mod_api.ModItems;
 import com.github.steven23334.tlm_wandering_maid.compat.state.MaidMovementControl;
 import com.github.steven23334.tlm_wandering_maid.compat.wandering.WanderingMaidData;
 import com.github.steven23334.tlm_wandering_maid.compat.wandering.WanderingMaidSavedData;
@@ -124,7 +124,7 @@ public final class TradingMaidManager {
             return;
         }
 
-        addOfferIfMissing(trader, ModItems.WANDERING_MAID_BOOK, 2, false);
+        addOfferIfMissing(trader, ModItems.CONFIG_BOOK, 2, false);
         addOfferIfMissing(trader, InitItems.SHRINE, 5 + trader.getRandom().nextInt(2), false);
         addOfferIfMissing(trader, InitItems.SMART_SLAB_EMPTY, 1 , false);
         addOfferIfMissing(trader, InitItems.ULTRAMARINE_ORB_ELIXIR, 25, true);   // ★ 唯一不可破坏

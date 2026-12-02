@@ -106,6 +106,6 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId = "steven_mod_api"
 type = "required"
-versionRange = "[1.0.0,)"
+versionRange = "[1.2.0,)"
 ordering = "AFTER"
 side = "BOTH"
