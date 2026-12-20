@@ -1,12 +1,17 @@
 package com.github.steven23334.tlm_wandering_maid.compat.wandering;
 
 import com.github.steven23334.tlm_wandering_maid.compat.state.MaidMovementControl;
+import com.github.steven23334.tlm_wandering_maid.common.block.MaidSleepingBagBlock;
 import com.github.steven23334.tlm_wandering_maid.config.WanderingMaidConfig;
+import com.github.steven23334.tlm_wandering_maid.init.ModBlocks;
 import com.github.steven23334.tlm_wandering_maid.mixin.accessor.EntityMaidTameInvoker;
 import com.github.steven23334.tlm_wandering_maid.network.OpenWanderingMaidRequestS2CPacket;
 import com.github.steven23334.tlm_wandering_maid.network.WanderingMaidSync;
+import com.github.tartaricacid.touhoulittlemaid.data.MaidNumAttachment;
 import com.github.tartaricacid.touhoulittlemaid.entity.info.ServerCustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.SchedulePos;
+import com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -32,6 +37,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -175,10 +185,31 @@ public final class WanderingMaidManager {
         int count = 0;
         for (Entity entity : level.getEntities().getAll()) {
             if (entity instanceof EntityMaid maid && maid.isAlive() && WanderingMaidData.isSpecial(maid)) {
-                count++;
+                WanderingMaidState state = WanderingMaidData.state(maid);
+                // Settled self-reliant maids do not consume the active spawn cap; otherwise
+                // permanent self-reliant maids would block all future wandering maid events.
+                if (state != WanderingMaidState.SELF_RELIANT) {
+                    count++;
+                }
             }
         }
         return count;
+    }
+
+    /** Whether another rejected maid may settle as a self-reliant maid. */
+    private static boolean canSettleSelfReliant(ServerLevel level) {
+        int max = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_MAX_ALIVE.get();
+        int count = 0;
+        for (Entity entity : level.getEntities().getAll()) {
+            if (entity instanceof EntityMaid maid && maid.isAlive() && WanderingMaidData.isSpecial(maid)
+                    && WanderingMaidData.state(maid) == WanderingMaidState.SELF_RELIANT) {
+                count++;
+                if (count >= max) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean spawnSingleForPlayer(ServerPlayer player, boolean commandTriggered) {
@@ -300,14 +331,35 @@ public final class WanderingMaidManager {
         // ★ 循环外读一次配置，避免每个实体每 tick 都查 config
         boolean cleanupEnabled = WanderingMaidConfig.WANDERING_MAID_REJECTED_CLEANUP_ENABLED.get();
         long cleanupDelayTicks = WanderingMaidConfig.WANDERING_MAID_REJECTED_CLEANUP_DELAY_SECONDS.get() * 20L;
+        boolean selfReliantEnabled = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_ENABLED.get();
 
         for (Entity entity : level.getEntities().getAll()) {
             if (!(entity instanceof EntityMaid maid) || !maid.isAlive() || !WanderingMaidData.isSpecial(maid)) {
                 continue;
             }
 
-            // ★ REJECTED：按配置在延迟后清除（关闭开关则保留）
-            if (WanderingMaidData.state(maid) == WanderingMaidState.REJECTED) {
+            WanderingMaidState state = WanderingMaidData.state(maid);
+
+            // ★ 自力更生：被拒绝后留在世界中，拥有常驻点并独自生活
+            if (state == WanderingMaidState.SELF_RELIANT) {
+                if (!selfReliantEnabled) {
+                    // 关闭该功能后回退到旧的「拒绝 + 清除」流程
+                    WanderingMaidData.setState(maid, WanderingMaidState.REJECTED, gameTime);
+                    maid.setHomeModeEnable(false);
+                    maid.setInSittingPose(false);
+                    maid.setBegging(false);
+                    continue;
+                }
+                tickSelfReliant(level, maid, gameTime);
+                continue;
+            }
+
+            if (state == WanderingMaidState.REJECTED) {
+                // 旧存档中的 REJECTED 女仆直接转为自力更生
+                if (selfReliantEnabled && canSettleSelfReliant(level)) {
+                    settleSelfReliant(level, maid, gameTime, true);
+                    continue;
+                }
                 long rejectAt = WanderingMaidData.rejectAt(maid);
                 if (rejectAt <= 0) {
                     // 老存档遗留：以「现在」为起点，让它开始倒计时
@@ -328,7 +380,7 @@ public final class WanderingMaidManager {
     private static void tickWanderingMaid(ServerLevel level, EntityMaid maid,
                                           WanderingMaidSavedData savedData, long gameTime) {
         WanderingMaidState state = WanderingMaidData.state(maid);
-        if (state == WanderingMaidState.REJECTED) {
+        if (state == WanderingMaidState.REJECTED || state == WanderingMaidState.SELF_RELIANT) {
             return;
         }
         UUID targetId = WanderingMaidData.target(maid).orElse(null);
@@ -442,8 +494,219 @@ public final class WanderingMaidManager {
         maid.setInSittingPose(false);
         maid.setBegging(false);
         WanderingMaidData.setAcceptAuthorized(maid, false);
-        WanderingMaidData.setState(maid, WanderingMaidState.REJECTED, gameTime);
         enforceWildState(maid);
+        if (WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_ENABLED.get()
+                && maid.level() instanceof ServerLevel level
+                && canSettleSelfReliant(level)) {
+            settleSelfReliant(level, maid, gameTime, true);
+        } else {
+            WanderingMaidData.setState(maid, WanderingMaidState.REJECTED, gameTime);
+        }
+    }
+
+    // ============================================================
+    // 自力更生的流浪女仆
+    // ============================================================
+
+    /** Moves a rejected maid into the self-reliant state and gives her a home point. */
+    private static void settleSelfReliant(ServerLevel level, EntityMaid maid, long gameTime, boolean notify) {
+        settleSelfReliant(level, maid, gameTime, notify, false);
+    }
+
+    private static void settleSelfReliant(ServerLevel level, EntityMaid maid, long gameTime,
+                                          boolean notify, boolean recovery) {
+        BlockPos home = WanderingMaidData.home(maid).orElse(null);
+        if (home == null) {
+            home = findSettleHome(level, maid);
+            WanderingMaidData.setHome(maid, home);
+        }
+        WanderingMaidData.setAcceptAuthorized(maid, false);
+        WanderingMaidData.setState(maid, WanderingMaidState.SELF_RELIANT, gameTime);
+        WanderingMaidData.setTameable(maid, true);
+        MaidMovementControl.end(maid, MaidMovementControl.Reason.WANDERING_WAIT);
+        stopNavigation(maid);
+        maid.setInSittingPose(false);
+        maid.setBegging(false);
+        enforceWildState(maid);
+        applySelfReliantHome(level, maid, home);
+        WanderingMaidData.setNextWanderTick(maid, gameTime + 40L + maid.getRandom().nextInt(80));
+
+        boolean building = WanderingMaidHomeBuilder.startIfNeeded(level, maid, gameTime);
+        if (notify && !recovery && WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_NOTIFY.get()) {
+            if (building) {
+                BlockPos buildOrigin = WanderingMaidData.buildOrigin(maid).orElse(home);
+                BlockPos buildCenter = buildOrigin.offset(3, 1, 3);
+                notifyTarget(level, maid, "message.tlm_wandering_maid.wandering.building_home",
+                        buildCenter.getX(), buildCenter.getY(), buildCenter.getZ());
+            } else if (!WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_BUILD_HOME.get()) {
+                BlockPos announceHome = home;
+                notifyTarget(level, maid, "message.tlm_wandering_maid.wandering.settled_notice",
+                        announceHome.getX(), announceHome.getY(), announceHome.getZ());
+            }
+            // If building is enabled but no site was found, the builder already
+            // sent the no_build_site message, so don't add a second notification.
+        }
+    }
+
+    private static void notifyTarget(ServerLevel level, EntityMaid maid, String key, Object... args) {
+        WanderingMaidData.target(maid)
+                .map(uuid -> level.getServer().getPlayerList().getPlayer(uuid))
+                .ifPresent(player -> player.sendSystemMessage(Component.translatable(key, args)));
+    }
+
+    /** Applies the TLM home schedule/restriction that makes the maid stay around her home. */
+    static void applySelfReliantHome(ServerLevel level, EntityMaid maid, BlockPos home) {
+        SchedulePos schedule = maid.getSchedulePos();
+        schedule.setWorkPos(home);
+        schedule.setIdlePos(home);
+        schedule.setSleepPos(home);
+        schedule.setDimension(level.dimension().location());
+        schedule.setConfigured(true);
+        maid.setHomeModeEnable(true);
+        schedule.restrictTo(maid);
+        int radius = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_HOME_RADIUS.get();
+        maid.restrictTo(home, radius);
+        maid.setPersistenceRequired();
+    }
+
+    private static void tickSelfReliant(ServerLevel level, EntityMaid maid, long gameTime) {
+        BlockPos home = WanderingMaidData.home(maid).orElse(null);
+        if (home == null) {
+            home = findSettleHome(level, maid);
+            WanderingMaidData.setHome(maid, home);
+            applySelfReliantHome(level, maid, home);
+        } else if (!maid.isHomeModeEnable() || !maid.getSchedulePos().isConfigured()) {
+            applySelfReliantHome(level, maid, home);
+        }
+
+        enforceWildState(maid);
+        // Migrate maids that were marked "done" by the old no-site path: a
+        // completed build always has a stored origin.
+        if (WanderingMaidData.isBuildDone(maid) && WanderingMaidData.buildOrigin(maid).isEmpty()) {
+            WanderingMaidData.setBuildDone(maid, false);
+            WanderingMaidHomeBuilder.startIfNeeded(level, maid, gameTime);
+        }
+        if (WanderingMaidHomeBuilder.isActive(maid)) {
+            WanderingMaidHomeBuilder.tick(level, maid, gameTime);
+            return;
+        }
+        ensureCampSleepBedding(level, maid);
+        int radius = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_HOME_RADIUS.get();
+
+        // Keep the config radius authoritative even if TLM's own schedule changes it.
+        if (gameTime % 20L == 0L && level.isLoaded(home)) {
+            maid.restrictTo(home, radius);
+            if (maid.blockPosition().distSqr(home) > (double) (radius + 4) * (radius + 4)) {
+                navigateTo(maid, home);
+            }
+        }
+
+        long nextWander = WanderingMaidData.nextWanderTick(maid);
+        if (gameTime >= nextWander) {
+            WanderingMaidData.setNextWanderTick(maid, gameTime + 80L + maid.getRandom().nextInt(120));
+            if (level.isLoaded(home) && !maid.isInSittingPose() && !maid.isSleeping()
+                    && maid.getNavigation().isDone()
+                    && maid.blockPosition().distSqr(home) <= (double) radius * radius) {
+                BlockPos target = randomHomeTarget(level, maid, home, radius);
+                if (target != null) {
+                    navigateTo(maid, target);
+                }
+            }
+        }
+    }
+
+    /**
+     * Converts legacy yellow-carpet bedding to the sleeping bag. Sleeping is
+     * done by TLM's own MaidBedTask (see MaidBedTaskMixin), using the same
+     * startSleeping + position flow as a TLM maid bed.
+     */
+    private static void ensureCampSleepBedding(ServerLevel level, EntityMaid maid) {
+        if (!WanderingMaidData.isBuildDone(maid) || !WanderingMaidData.isCampBuild(maid)) {
+            return;
+        }
+        BlockPos origin = WanderingMaidData.buildOrigin(maid).orElse(null);
+        if (origin == null) {
+            return;
+        }
+        BlockPos head = origin.offset(3, 1, 1);
+        BlockPos foot = origin.offset(3, 1, 2);
+        if (!level.isLoaded(head) || !level.isLoaded(foot)) {
+            return;
+        }
+        ensureCampBedding(level, head, foot);
+    }
+
+    /**
+     * Converts the two legacy yellow carpets to the head/foot halves of the
+     * maid sleeping bag. Returns true when the bedding is (now) a sleeping bag.
+     */
+    private static boolean ensureCampBedding(ServerLevel level, BlockPos head, BlockPos foot) {
+        BlockState headState = level.getBlockState(head);
+        BlockState footState = level.getBlockState(foot);
+        if (headState.is(ModBlocks.MAID_SLEEPING_BAG.get())
+                && footState.is(ModBlocks.MAID_SLEEPING_BAG.get())) {
+            return true;
+        }
+        if (headState.is(Blocks.YELLOW_CARPET) && footState.is(Blocks.YELLOW_CARPET)) {
+            BlockState bagFoot = ModBlocks.MAID_SLEEPING_BAG.get().defaultBlockState()
+                    .setValue(MaidSleepingBagBlock.FACING, Direction.NORTH)
+                    .setValue(MaidSleepingBagBlock.PART, BedPart.FOOT);
+            BlockState bagHead = bagFoot.setValue(MaidSleepingBagBlock.PART, BedPart.HEAD);
+            level.setBlock(foot, bagFoot, Block.UPDATE_ALL);
+            level.setBlock(head, bagHead, Block.UPDATE_ALL);
+            return true;
+        }
+        return false;
+    }
+
+    private static BlockPos findSettleHome(ServerLevel level, EntityMaid maid) {
+        BlockPos base = maid.blockPosition();
+        if (isSafeHome(level, base)) {
+            return base;
+        }
+        BlockPos surface = levelSurface(level, base);
+        if (isSafeHome(level, surface)) {
+            return surface;
+        }
+        for (int i = 0; i < 16; i++) {
+            int dx = maid.getRandom().nextInt(17) - 8;
+            int dz = maid.getRandom().nextInt(17) - 8;
+            BlockPos candidate = levelSurface(level, base.offset(dx, 0, dz));
+            if (isSafeHome(level, candidate)) {
+                return candidate;
+            }
+        }
+        return surface;
+    }
+
+    private static boolean isSafeHome(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos)
+                && level.getFluidState(pos).isEmpty()
+                && level.getFluidState(pos.above()).isEmpty()
+                && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
+                && level.isEmptyBlock(pos)
+                && level.isEmptyBlock(pos.above());
+    }
+
+    private static BlockPos randomHomeTarget(ServerLevel level, EntityMaid maid, BlockPos home, int radius) {
+        for (int i = 0; i < 8; i++) {
+            int dx = maid.getRandom().nextInt(radius * 2 + 1) - radius;
+            int dz = maid.getRandom().nextInt(radius * 2 + 1) - radius;
+            BlockPos candidate = levelSurface(level, home.offset(dx, 0, dz));
+            if (isSafeHome(level, candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    static void navigateTo(EntityMaid maid, BlockPos pos) {
+        ServerLevel level = (ServerLevel) maid.level();
+        BlockPos target = level.isLoaded(pos) && isSafeHome(level, pos) ? pos : levelSurface(level, pos);
+        maid.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(target));
+        maid.getBrain().setMemory(MemoryModuleType.WALK_TARGET,
+                new WalkTarget(new BlockPosTracker(target), 0.5f, 1));
+        maid.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.5d);
     }
 
     private static void enforceWildState(EntityMaid maid) {
@@ -461,8 +724,33 @@ public final class WanderingMaidManager {
             enforceWildState(maid);
         }
         WanderingMaidState state = WanderingMaidData.state(maid);
+        ItemStack held = player.getItemInHand(event.getHand());
+        if (state == WanderingMaidState.SELF_RELIANT) {
+            boolean tameable = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_TAMEABLE.get()
+                    && WanderingMaidData.isTameable(maid);
+            if (tameable && isTamingItem(maid, held)) {
+                adoptRejectedMaid(player, maid, held);
+            } else if (tameable) {
+                denyInteraction(event, player, "message.tlm_wandering_maid.wandering.settled_tame_hint");
+            } else {
+                denyInteraction(event, player, "message.tlm_wandering_maid.wandering.not_tameable");
+            }
+            if (!event.isCanceled()) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            }
+            return;
+        }
         if (state == WanderingMaidState.REJECTED) {
-            denyInteraction(event, player, "message.tlm_wandering_maid.wandering.rejected");
+            boolean tameable = WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_TAMEABLE.get()
+                    && WanderingMaidData.isTameable(maid);
+            if (tameable && isTamingItem(maid, held)) {
+                adoptRejectedMaid(player, maid, held);
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            } else {
+                denyInteraction(event, player, "message.tlm_wandering_maid.wandering.rejected");
+            }
             return;
         }
         UUID target = WanderingMaidData.target(maid).orElse(null);
@@ -511,12 +799,23 @@ public final class WanderingMaidManager {
         }
     }
 
+    private static boolean isTamingItem(EntityMaid maid, ItemStack stack) {
+        return !stack.isEmpty() && maid.getTamedItem().test(stack);
+    }
+
+    private static ItemStack tamedItemStack(EntityMaid maid) {
+        ItemStack[] items = maid.getTamedItem().getItems();
+        return items.length == 0 ? new ItemStack(Items.CAKE) : new ItemStack(items[0].getItem());
+    }
+
     private static void acceptMaid(ServerPlayer player, EntityMaid maid, WanderingMaidSavedData savedData) {
+        // Remember a completed camp before TLM's taming/clear path can remove its NBT.
+        WanderingMaidHomeBuilder.recordIfBuilt((ServerLevel) maid.level(), maid);
         WanderingMaidData.setAcceptAuthorized(maid, true);
         InteractionResult result;
         try {
             result = ((EntityMaidTameInvoker) maid)
-                    .tlm_wandering_maid$invokeTameMaid(new ItemStack(Items.CAKE), player);
+                    .tlm_wandering_maid$invokeTameMaid(tamedItemStack(maid), player);
             if (result.consumesAction() && maid.isOwnedBy(player)) {
                 WanderingMaidData.clear(maid);
                 stopNavigation(maid);
@@ -536,6 +835,116 @@ public final class WanderingMaidManager {
         }
         player.sendSystemMessage(Component.translatable(
                 "message.tlm_wandering_maid.wandering.tame_failed"));
+    }
+
+    private static void adoptRejectedMaid(ServerPlayer player, EntityMaid maid, ItemStack tameStack) {
+        if (!(maid.level() instanceof ServerLevel level) || !maid.isAlive() || tameStack.isEmpty()) {
+            return;
+        }
+        // Remember a completed camp before TLM's taming/clear path can remove its NBT.
+        WanderingMaidHomeBuilder.recordIfBuilt(level, maid);
+        if (!player.isCreative()) {
+            MaidNumAttachment maidNum = player.getData(InitDataAttachment.MAID_NUM);
+            if (!maidNum.canAdd()) {
+                player.sendSystemMessage(Component.translatable(
+                        "message.tlm_wandering_maid.wandering.maid_limit"));
+                return;
+            }
+        }
+        WanderingMaidData.setAcceptAuthorized(maid, true);
+        InteractionResult result;
+        try {
+            // Use the actual held stack so Touhou Little Maid consumes the
+            // configured taming item (which may be a tag or a modded item).
+            result = ((EntityMaidTameInvoker) maid)
+                    .tlm_wandering_maid$invokeTameMaid(tameStack, player);
+        } finally {
+            WanderingMaidData.setAcceptAuthorized(maid, false);
+        }
+        if (result.consumesAction() && maid.isOwnedBy(player)) {
+            WanderingMaidData.clear(maid);
+            WanderingMaidData.markAdopted(maid, player.getUUID(), level.getGameTime());
+            stopNavigation(maid);
+            MaidMovementControl.end(maid, MaidMovementControl.Reason.WANDERING_WAIT);
+            maid.setHomeModeEnable(false);
+            maid.setInSittingPose(false);
+            maid.setBegging(false);
+            maid.setPersistenceRequired();
+            player.sendSystemMessage(Component.translatable(
+                    "message.tlm_wandering_maid.wandering.rejected_adopted", maid.getName()));
+            return;
+        }
+        player.sendSystemMessage(Component.translatable(
+                "message.tlm_wandering_maid.wandering.tame_failed"));
+    }
+
+    /**
+     * Called by the optional Love &amp; Loathe / Maid Expel compatibility mixins
+     * after a maid has been released or expelled (owner already cleared).
+     */
+    public static void onReleasedMaid(ServerPlayer player, EntityMaid maid, String source) {
+        if (player == null || maid == null || !maid.isAlive()
+                || !(maid.level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (maid.isTame() || maid.getOwnerUUID() != null || WanderingMaidData.isSpecial(maid)) {
+            return;
+        }
+        long gameTime = level.getGameTime();
+        if (!level.dimension().equals(Level.OVERWORLD)
+                || !WanderingMaidConfig.WANDERING_MAID_RELEASED_SETTLE.get()
+                || !WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_ENABLED.get()
+                || !canSettleSelfReliant(level)) {
+            makeNormalWild(level, maid, player, source, gameTime);
+            return;
+        }
+
+        WanderingMaidSavedData savedData = WanderingMaidSavedData.get(level);
+        WanderingMaidSavedData.CampRecord camp = savedData.camp(maid.getUUID()).orElse(null);
+        boolean campBuildAllowed = savedData.isCampBuildAfterExpel(player.getUUID());
+
+        WanderingMaidData.initializeReleased(maid, player.getUUID(), gameTime, source);
+        WanderingMaidData.setCampBuildAllowed(maid, campBuildAllowed);
+
+        boolean recovering = false;
+        if (campBuildAllowed
+                && WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_BUILD_HOME.get()
+                && camp != null && camp.dimension().equals(level.dimension())) {
+            int integrity = WanderingMaidHomeBuilder.campIntegrity(level, camp.origin(), camp.platform());
+            boolean rebuild = integrity
+                    < WanderingMaidConfig.WANDERING_MAID_CAMP_INTEGRITY_THRESHOLD_PERCENT.get();
+            WanderingMaidHomeBuilder.prepareRecovery(
+                    level, maid, camp.origin(), camp.platform(), rebuild, gameTime);
+            player.sendSystemMessage(Component.translatable(
+                    rebuild
+                            ? "message.tlm_wandering_maid.wandering.camp_rebuild"
+                            : "message.tlm_wandering_maid.wandering.camp_renovate",
+                    integrity));
+            recovering = true;
+        } else if (!campBuildAllowed) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.tlm_wandering_maid.wandering.camp_build_disabled"));
+        }
+
+        settleSelfReliant(level, maid, gameTime, true, recovering);
+        player.sendSystemMessage(Component.translatable(
+                "message.tlm_wandering_maid.wandering.released_settled", maid.getName()));
+    }
+
+    private static void makeNormalWild(ServerLevel level, EntityMaid maid, ServerPlayer player,
+                                       String source, long gameTime) {
+        WanderingMaidData.clear(maid);
+        WanderingMaidData.markReleased(maid, source, gameTime, "wild");
+        maid.setTame(false, false);
+        maid.setOwnerUUID(null);
+        maid.setHomeModeEnable(false);
+        maid.setInSittingPose(false);
+        maid.setBegging(false);
+        stopNavigation(maid);
+        MaidMovementControl.end(maid, MaidMovementControl.Reason.WANDERING_WAIT);
+        maid.setPersistenceRequired();
+        player.sendSystemMessage(Component.translatable(
+                "message.tlm_wandering_maid.wandering.released_wild", maid.getName()));
     }
 
     @SubscribeEvent
@@ -610,7 +1019,19 @@ public final class WanderingMaidManager {
             return;
         }
         enforceWildState(maid);
-        if (WanderingMaidData.state(maid) != WanderingMaidState.REJECTED
+        WanderingMaidState state = WanderingMaidData.state(maid);
+        if (state == WanderingMaidState.SELF_RELIANT) {
+            if (WanderingMaidConfig.WANDERING_MAID_SELF_RELIANT_ENABLED.get()) {
+                settleSelfReliant(level, maid, level.getGameTime(), false);
+            } else {
+                WanderingMaidData.setState(maid, WanderingMaidState.REJECTED, level.getGameTime());
+                maid.setHomeModeEnable(false);
+                maid.setInSittingPose(false);
+                maid.setBegging(false);
+            }
+            return;
+        }
+        if (state != WanderingMaidState.REJECTED
                 && !MaidMovementControl.isActive(maid, MaidMovementControl.Reason.WANDERING_WAIT)) {
             maid.setInSittingPose(false);
             MaidMovementControl.begin(maid, MaidMovementControl.Reason.WANDERING_WAIT,

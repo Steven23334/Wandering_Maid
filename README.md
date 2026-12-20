@@ -15,7 +15,11 @@ This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wanderin
 - Right-click her to open the request screen:
   - **Accept** — adopts her through Touhou Little Maid's taming flow (your maid limit still applies) and gives you a random gift of 2 items.
   - **Reject** — she leaves. If you walk away while she is waiting, she follows and waits again, up to 3 times; after that she is permanently rejected.
-- Rejected maids are cleaned up after a configurable delay (30 seconds by default) instead of piling up in the world.
+- Rejected maids no longer disappear by default: they leave, settle at a nearby home point, and live there as self-reliant maids. By default they build the **Wandering Maid Camp** from *Love & Loathe* over time, without consuming any player items. The camp uses the same layout (tent, campfire, chest, barrel, fences, lanterns, wool bedding) but its authoring anchor and the diary book in the loot chest are removed, so no Love & Loathe resident, story, or worldview is carried over. The old cleanup behavior is still available by disabling self-reliant mode.
+- A rejected or self-reliant maid can be taken back: right-click her with her configured **Touhou Little Maid taming item** (`MaidTamedItem` or `#maid_tamed_item`; cake by default) to tame her again (`selfReliantTameable`, default on). Your normal maid limit still applies.
+- At night, a maid whose camp is finished sleeps in the camp's **Maid Sleeping Bag**, mirroring Love & Loathe's camp routine; no TLM maid bed is required.
+- **Maid Sleeping Bag** is a new placeable item (3 yellow wool vertically), added to **Steven's Mod API** creative tab. The wandering camp places its head/foot halves in the tent, and existing camps with the old yellow-carpet bedding are converted automatically.
+- If a maid is released by **Maid Expel**'s release button or expelled by **Love & Loathe**'s expel button, she enters the same settlement flow and looks for a new camp site. If the self-reliant limit is already reached, she becomes an ordinary wild maid instead.
 - Killing her before adoption makes her drop 3–5 random items.
 - Adoption gifts and death drops have separate on/off switches and share the same item blacklist/whitelist.
 - Each player has an independent spawn timer and a personal on/off toggle. The toggle is on the Wandering Maid page of Steven's Configuration Book; players who never changed it use the server's `defaultEnabled` value.
@@ -50,6 +54,7 @@ This is an addon for **Touhou Little Maid** on NeoForge 1.21.1. It adds wanderin
 - **NeoForge**: 21.1.209 or newer
 - **Touhou Little Maid**: required (developed against 1.5.3) — [CurseForge](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid)
 - **Steven's Mod API**: 1.2.0 or newer, required and not bundled — [GitHub](https://github.com/Steven23334/Steven_Mod_API)
+- **Optional compatibility**: *Touhou Little Maid: Love & Loathe* (expel button) and *Maid Expel* (release button). The camp structure is copied into this mod; neither mod is required.
 
 ## 🔧 Installation
 
@@ -91,9 +96,18 @@ TOML section: `[wandering_maid]`
 | `spawnIntervalMinutes` | `5` | Minutes between spawn attempts per player (0–60). `0` disables automatic events; the command still works. |
 | `spawnChancePercent` | `25` | Chance per attempt, per player (0–100). |
 | `maidsPerPlayer` | `1` | Maids spawned per event (1–10). |
-| `maxAliveMaids` | `12` | Global cap for automatic events (1–1024). The command ignores it. |
-| `rejectedCleanupEnabled` | `true` | Remove rejected maids from the world. |
-| `rejectedCleanupDelaySeconds` | `30` | Delay before a rejected maid is removed (0–600). |
+| `maxAliveMaids` | `12` | Global cap on unsettled wandering maids for automatic events (1–1024). Settled self-reliant maids do not count. The command ignores it. |
+| `rejectedCleanupEnabled` | `true` | Only used when self-reliant mode is disabled. Remove rejected maids from the world. |
+| `rejectedCleanupDelaySeconds` | `30` | Only used when cleanup is enabled and self-reliant mode is disabled. Delay before removal (0–600). |
+| `selfReliantEnabled` | `true` | Rejected maids settle at a nearby home point and live on their own instead of being removed. |
+| `selfReliantHomeRadius` | `12` | Maximum distance a self-reliant maid may wander from her home (1–64). |
+| `selfReliantMaxAlive` | `8` | Maximum number of self-reliant maids kept in the world (1–128). New rejected maids fall back to cleanup/rejected behavior at the cap. |
+| `selfReliantNotify` | `true` | Notify the target player with the home coordinates when a maid settles. |
+| `selfReliantTameable` | `true` | Allow a rejected/self-reliant maid to be tamed again with her configured TLM taming item. |
+| `releasedMaidSettle` | `true` | Maids released by Maid Expel or expelled by Love & Loathe enter the settlement flow. At the cap they become ordinary wild maids. |
+| `selfReliantBuildHome` | `true` | Let self-reliant maids build the Love & Loathe wandering camp over time, without the authoring anchor/diary book. No player items are consumed. |
+| `selfReliantBuildIntervalTicks` | `10` | Ticks between house block placements (1–200). Lower is faster. |
+| `selfReliantBuildSearchRadius` | `12` | Radius around the home searched for a suitable 7×7 building site (6–32). A wider fallback search is attempted; if none is found, she settles without building. |
 | `adoptGiftEnabled` | `true` | Give a random gift when a wandering maid is adopted. |
 | `deathDropEnabled` | `true` | Drop random items when a player kills a wandering maid. |
 | `dropBlacklist` | `[]` | Item IDs excluded from gifts and death drops, for example `minecraft:bedrock`; takes precedence over the whitelist. |
@@ -124,11 +138,31 @@ The sale reward settings are under the nested `wandering_trader_maid_trade.wande
 
 ## 🧩 Compatibility Notice: Touhou Little Maid: Love & Loathe
 
-This mod does **not** guarantee full compatibility with **Touhou Little Maid: Love & Loathe**.
+This mod does **not** require **Touhou Little Maid: Love & Loathe**, but it includes optional compatibility for that mod's **expel** button and for **Maid Expel**'s **release** button. The compatibility is implemented with optional mixins: if either mod is absent, that hook is simply skipped.
 
-Both mods provide their own config screens with feature toggles for maid behavior, spawning, and interaction, but these toggles are **independent and unaware of each other** — there is no auto-sync or priority handling. Enabling both at the same time may cause overlapping features, behavioral conflicts, or unexpected results.
+The camp layout is a copied structure template. The `callresponse:outpost_anchor` marker is deliberately discarded, and the camp chest/barrel use this mod's book-free supply loot table, so the camp does **not** spawn a Love & Loathe resident, read its diary story, or otherwise continue that mod's worldview. The rest of the two mods' feature toggles remain independent; enable/disable them according to your pack's needs.
 
-**Please choose for yourself which mod's features to enable in each config screen.** You assume the risk of mixing them. If issues occur, try disabling one mod's toggles first to isolate the cause.
+## 🧾 NBT Tags
+
+These tags are written under the maid's NeoForge persistent data, with the `tlm_wandering_maid:` prefix:
+
+| Tag | Type | Meaning |
+| --- | --- | --- |
+| `tlm_wandering_maid:tameable` | boolean | The maid can be tamed again with her configured taming item. Missing means `true` for older saves. |
+| `tlm_wandering_maid:adopted_from_rejection` | boolean | The maid was re-tamed after being rejected/self-reliant. |
+| `tlm_wandering_maid:adopted_by` | UUID | The player who re-tamed her. |
+| `tlm_wandering_maid:adopted_at` | long | Game time of the re-taming. |
+| `tlm_wandering_maid:released` | boolean | The maid came from a release/expel action. |
+| `tlm_wandering_maid:release_source` | string | `love_loathe_expel` or `maid_expel_release`. |
+| `tlm_wandering_maid:release_at` | long | Game time of the release/expel. |
+| `tlm_wandering_maid:release_result` | string | `settling` or `wild` (cap reached/disabled). |
+| `tlm_wandering_maid:home` | block pos | Current home/camp center. |
+| `tlm_wandering_maid:build_active` | boolean | Camp construction is in progress. |
+| `tlm_wandering_maid:build_done` | boolean | Camp construction is finished. |
+| `tlm_wandering_maid:build_origin` | block pos | Camp template floor origin. |
+| `tlm_wandering_maid:build_index` | int | Next block index in the camp build plan. |
+| `tlm_wandering_maid:build_next_tick` | long | Next construction tick. |
+| `tlm_wandering_maid:camp_build` | boolean | The current build is the Love & Loathe camp layout (legacy house builds are migrated). |
 
 ## 📜 License
 
@@ -158,7 +192,11 @@ Both mods provide their own config screens with feature toggles for maid behavio
 - 右键她打开请求界面：
   - **接受** —— 按车万女仆的驯服流程收留她（仍受女仆数量上限限制），并获得 2 件随机赠礼。
   - **拒绝** —— 她会离开。等待期间如果你走远，她会再次追上并等待，最多重复 3 次；之后她会永久离开。
-- 被拒绝的流浪女仆会按配置延迟清除（默认 30 秒），不会长期堆积在世界中。
+- 被拒绝的流浪女仆默认不会再消失：她会离开并在附近选定一个常驻点，作为自力更生女仆生活在那里。默认会逐步搭建《爱憎分明》中的**流浪女仆营地**，不消耗任何玩家物品。营地沿用同样的布局（帐篷、篝火、箱子、木桶、栅栏、灯笼、羊毛卧铺），但会移除其作者锚点以及战利品箱里的日记书，因此不会生成《爱憎分明》的营地居民、剧情或世界观。关闭自力更生模式后仍可使用旧的清除行为。
+- 被拒绝或已自力更生的女仆可以重新收留：手持她对应的**车万女仆驯服物品**（`MaidTamedItem` 或 `#maid_tamed_item`，默认蛋糕）右键即可再次驯服（`selfReliantTameable`，默认开启），仍受玩家女仆数量上限限制。
+- 营地建成后，女仆在夜晚会睡在营地的**女仆睡袋**里，行为参考《爱憎分明》的营地作息，不需要车万女仆的女仆床。
+- **女仆睡袋**是新增的可放置物品（3 个黄色羊毛竖排合成），已加入 **Steven's Mod API** 的创造模式物品栏。流浪女仆营地会把睡袋的头/脚两半放进帐篷；旧营地里的黄色地毯卧铺会自动替换为睡袋。
+- 被**女仆驱逐**的“放生”按钮或被**爱憎分明**的“驱逐”按钮释放后，女仆会进入同一套安家流程并重新寻找营地；若自力更生人数已达上限，则转为普通野生女仆。
 - 如果在收留前杀死她，她会额外掉落 3~5 件随机物品。
 - 收留赠礼与死亡掉落有各自独立的开关，并共用同一份物品黑名单/白名单。
 - 每名玩家有独立的触发计时器和个人开关。个人开关在 **Steven 的配置书**的流浪女仆页面中调整；从未修改过的玩家使用服务端的 `defaultEnabled` 默认值。
@@ -193,6 +231,7 @@ Both mods provide their own config screens with feature toggles for maid behavio
 - **NeoForge**：21.1.209 或更高
 - **车万女仆 (Touhou Little Maid)**：必需（基于 1.5.3 开发）—— [CurseForge](https://www.curseforge.com/minecraft/mc-mods/touhou-little-maid)
 - **Steven's Mod API**：1.2.0 或更高，必需且未打包在本模组中 —— [GitHub](https://github.com/Steven23334/Steven_Mod_API)
+- **可选兼容**：《车万女仆：爱憎分明》（驱逐按钮）与《女仆驱逐》（放生按钮）。营地结构已复制进本模组，不强制要求安装这两个模组。
 
 ## 🔧 安装方法
 
@@ -234,9 +273,18 @@ TOML 段：`[wandering_maid]`
 | `spawnIntervalMinutes` | `5` | 每名玩家两次触发尝试的间隔分钟数（0~60）。`0` 关闭自动触发，指令仍可用。 |
 | `spawnChancePercent` | `25` | 每次尝试的生成概率（0~100），按玩家独立判定。 |
 | `maidsPerPlayer` | `1` | 每次事件生成的女仆数量（1~10）。 |
-| `maxAliveMaids` | `12` | 自动事件的全服同时存活上限（1~1024）。指令不受此限制。 |
-| `rejectedCleanupEnabled` | `true` | 是否自动清除被拒绝的流浪女仆。 |
-| `rejectedCleanupDelaySeconds` | `30` | 被拒绝后多久清除（0~600 秒）。 |
+| `maxAliveMaids` | `12` | 自动事件全服未安家的流浪女仆上限（1~1024）。已安家的自力更生女仆不计入。指令不受此限制。 |
+| `rejectedCleanupEnabled` | `true` | 仅在关闭自力更生模式时生效。是否自动清除被拒绝的流浪女仆。 |
+| `rejectedCleanupDelaySeconds` | `30` | 仅在开启自动清除且关闭自力更生模式时生效。被拒绝后多久清除（0~600 秒）。 |
+| `selfReliantEnabled` | `true` | 被拒绝的流浪女仆会在附近常驻点安家并独自生活，而不是被移除。 |
+| `selfReliantHomeRadius` | `12` | 自力更生女仆离开常驻点的最大活动距离（1~64）。 |
+| `selfReliantMaxAlive` | `8` | 世界中同时保留的自力更生女仆上限（1~128）。达到上限后，新被拒绝的女仆会退回清除/拒绝行为。 |
+| `selfReliantNotify` | `true` | 女仆安家时，向目标玩家发送常驻点坐标提示。 |
+| `selfReliantTameable` | `true` | 被拒绝/自力更生的女仆可以再次用她对应的驯服物品驯服。 |
+| `releasedMaidSettle` | `true` | 被女仆驱逐放生或被爱憎分明驱逐的女仆进入安家流程；达到上限时转为普通野生女仆。 |
+| `selfReliantBuildHome` | `true` | 自力更生女仆是否逐步搭建《爱憎分明》流浪女仆营地（移除作者锚点和日记书）。不消耗任何玩家物品。 |
+| `selfReliantBuildIntervalTicks` | `10` | 每放置一个房屋方块的间隔刻数（1~200）。数值越小建造越快。 |
+| `selfReliantBuildSearchRadius` | `12` | 在常驻点周围搜索合适 7×7 建造地点的半径（6~32）。找不到时会尝试更大范围的备用搜索；仍找不到则只安家、不建房。 |
 | `adoptGiftEnabled` | `true` | 收留流浪女仆时是否给予随机赠礼。 |
 | `deathDropEnabled` | `true` | 玩家杀死流浪女仆时是否额外掉落随机物品。 |
 | `dropBlacklist` | `[]` | 赠礼与死亡掉落的物品黑名单，例如 `minecraft:bedrock`；优先于白名单。 |
@@ -267,11 +315,31 @@ TOML 段：`[wandering_trader_maid_trade]`
 
 ## 🧩 兼容性提示：Touhou Little Maid: Love & Loathe
 
-本模组**不保证**与 **Touhou Little Maid: Love & Loathe** 的完全兼容性。
+本模组**不强制依赖**《车万女仆：爱憎分明》，但为其**驱逐**按钮和**女仆驱逐**的**放生**按钮提供了可选兼容。兼容通过可选 Mixin 实现：未安装对应模组时会自动跳过。
 
-两者的配置界面中均包含对女仆行为、生成与交互的功能开关，但**彼此独立、互不感知**，不存在自动同步或优先级协调。同时启用时可能出现功能重叠、行为冲突或预期之外的结果。
+营地布局是复制进本模组的结构模板。`callresponse:outpost_anchor` 标记会被主动丢弃，营地箱子/木桶使用本模组**不含日记书**的补给战利品表，因此不会生成《爱憎分明》的营地居民、读取其日记剧情，也不会延续该模组的世界观。双方其余功能开关仍各自独立，请按整合包需要取舍。
 
-**请自行在双方配置界面中择优挑选要启用哪个模组的功能**，并自行承担混用带来的风险。若遇到异常，建议先分别关闭其中一个模组的功能开关进行排查。
+## 🧾 NBT 标签
+
+以下标签写入女仆的 NeoForge 持久化数据，前缀为 `tlm_wandering_maid:`：
+
+| 标签 | 类型 | 含义 |
+| --- | --- | --- |
+| `tlm_wandering_maid:tameable` | boolean | 是否可再次用她对应的驯服物品驯服；旧存档缺少该键时视为 `true`。 |
+| `tlm_wandering_maid:adopted_from_rejection` | boolean | 是否在拒绝/自力更生后被重新收留。 |
+| `tlm_wandering_maid:adopted_by` | UUID | 重新收留她的玩家。 |
+| `tlm_wandering_maid:adopted_at` | long | 重新收留时的游戏时间。 |
+| `tlm_wandering_maid:released` | boolean | 是否来自放生/驱逐流程。 |
+| `tlm_wandering_maid:release_source` | string | `love_loathe_expel` 或 `maid_expel_release`。 |
+| `tlm_wandering_maid:release_at` | long | 放生/驱逐时的游戏时间。 |
+| `tlm_wandering_maid:release_result` | string | `settling`（进入安家）或 `wild`（达到上限/禁用，转为普通野生）。 |
+| `tlm_wandering_maid:home` | block pos | 当前常驻点/营地中心。 |
+| `tlm_wandering_maid:build_active` | boolean | 营地正在建造。 |
+| `tlm_wandering_maid:build_done` | boolean | 营地建造完成。 |
+| `tlm_wandering_maid:build_origin` | block pos | 营地模板地面原点。 |
+| `tlm_wandering_maid:build_index` | int | 下一个营地建造方块索引。 |
+| `tlm_wandering_maid:build_next_tick` | long | 下一次建造 tick。 |
+| `tlm_wandering_maid:camp_build` | boolean | 当前建造的是《爱憎分明》营地布局（旧小屋建造会迁移为营地）。 |
 
 ## 📜 许可证
 

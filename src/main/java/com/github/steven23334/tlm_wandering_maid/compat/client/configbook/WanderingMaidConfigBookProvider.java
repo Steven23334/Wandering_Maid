@@ -7,6 +7,7 @@ import com.github.steven23334.tlm_wandering_maid.TlmWanderingMaidMod;
 import com.github.steven23334.tlm_wandering_maid.compat.client.gui.WanderingMaidSkinPoolScreen;
 import com.github.steven23334.tlm_wandering_maid.compat.wandering.WanderingMaidClientState;
 import com.github.steven23334.tlm_wandering_maid.network.RequestWanderingMaidStateC2SPacket;
+import com.github.steven23334.tlm_wandering_maid.network.UpdateWanderingMaidCampBuildC2SPacket;
 import com.github.steven23334.tlm_wandering_maid.network.UpdateWanderingMaidToggleC2SPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -61,6 +62,15 @@ public final class WanderingMaidConfigBookProvider implements ConfigBookProvider
                                     WanderingMaidClientState.setEnabled(value);
                                     PacketDistributor.sendToServer(
                                             new UpdateWanderingMaidToggleC2SPacket(value));
+                                }),
+                        ConfigBookEntries.bool(
+                                Component.translatable("config.tlm_wandering_maid.option.camp_build_after_expel"),
+                                Component.translatable("config.tlm_wandering_maid.option.camp_build_after_expel.desc"),
+                                WanderingMaidClientState::isCampBuildAfterExpel,
+                                value -> {
+                                    WanderingMaidClientState.setCampBuildAfterExpel(value);
+                                    PacketDistributor.sendToServer(
+                                            new UpdateWanderingMaidCampBuildC2SPacket(value));
                                 }),
                         ConfigBookEntries.action(
                                 Component.translatable("config.tlm_wandering_maid.option.skin_pool"),

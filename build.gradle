@@ -27,13 +27,13 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // 国内镜像：NeoForge 官方 Maven（maven.neoforged.net）在部分网络下会长时间超时。
-    // 该镜像代理 NeoForge Maven，未命中的构件会自动回退到后续仓库（含官方源）。
+    // 鍥藉唴闀滃儚锛歂eoForge 瀹樻柟 Maven锛坢aven.neoforged.net锛夊湪閮ㄥ垎缃戠粶涓嬩細闀挎椂闂磋秴鏃躲€?
+    // 璇ラ暅鍍忎唬鐞?NeoForge Maven锛屾湭鍛戒腑鐨勬瀯浠朵細鑷姩鍥為€€鍒板悗缁粨搴擄紙鍚畼鏂规簮锛夈€?
     maven {
         name = 'QLU BMCLAPI Maven Mirror'
         url = 'https://mirrors.qlu.edu.cn/bmclapi/'
     }
-    // Maven Central 国内镜像（阿里云）；未命中时仍会回退到 mavenCentral()。
+    // Maven Central 鍥藉唴闀滃儚锛堥樋閲屼簯锛夛紱鏈懡涓椂浠嶄細鍥為€€鍒?mavenCentral()銆?
     maven {
         name = 'Aliyun Maven Central Mirror'
         url = 'https://maven.aliyun.com/repository/public'
@@ -50,9 +50,9 @@ repositories {
     }
 }
 
-// ModDevGradle 应用时会自动注入 Mojang / NeoForged 官方仓库，其中 maven.neoforged.net
-// 在国内网络下不可达。若它排在镜像前面，Gradle 会先连接官方源并超时失败，所以将其移到末尾：
-// 仅当镜像与其它仓库都未命中时才回退到官方源。
+// ModDevGradle 搴旂敤鏃朵細鑷姩娉ㄥ叆 Mojang / NeoForged 瀹樻柟浠撳簱锛屽叾涓?maven.neoforged.net
+// 鍦ㄥ浗鍐呯綉缁滀笅涓嶅彲杈俱€傝嫢瀹冩帓鍦ㄩ暅鍍忓墠闈紝Gradle 浼氬厛杩炴帴瀹樻柟婧愬苟瓒呮椂澶辫触锛屾墍浠ュ皢鍏剁Щ鍒版湯灏撅細
+// 浠呭綋闀滃儚涓庡叾瀹冧粨搴撻兘鏈懡涓椂鎵嶅洖閫€鍒板畼鏂规簮銆?
 def officialNeoForgedRepositories = repositories.findAll {
     it instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository
             && it.url.toString().startsWith('https://maven.neoforged.net/releases')
@@ -145,7 +145,7 @@ configurations {
 
 dependencies {
     implementation 'com.github.steven23334.tlm_wandering_maid:steven_mod_api-1.2.0'
-    // NeoForge 项目直接使用 implementation
+    // NeoForge 椤圭洰鐩存帴浣跨敤 implementation
     implementation "maven.modrinth:touhou-little-maid:1.5.3-neoforge+mc1.21.1"
 
     implementation "net.neoforged:neoforge:21.1.133"
@@ -202,12 +202,12 @@ idea {
 }
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)  // 强制使用 Java 21
+        languageVersion = JavaLanguageVersion.of(21)  // 寮哄埗浣跨敤 Java 21
     }
-    withSourcesJar()  // <--- 就是这行，负责生成 -sources.jar
+    withSourcesJar()  // <--- 灏辨槸杩欒锛岃礋璐ｇ敓鎴?-sources.jar
 }
 
 processResources {
-    // 设置编码，防止中文乱码（关键！）
+    // 璁剧疆缂栫爜锛岄槻姝腑鏂囦贡鐮侊紙鍏抽敭锛侊級
     filteringCharset = 'UTF-8'
 }

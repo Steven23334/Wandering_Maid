@@ -43,6 +43,11 @@ public final class NetworkRegistryHandler {
                 UpdateWanderingMaidToggleC2SPacket.TYPE,
                 UpdateWanderingMaidToggleC2SPacket.STREAM_CODEC,
                 UpdateWanderingMaidToggleC2SPacket::handle);
+        // ★ 新增：驱逐后是否允许建营地
+        registrar.playToServer(
+                UpdateWanderingMaidCampBuildC2SPacket.TYPE,
+                UpdateWanderingMaidCampBuildC2SPacket.STREAM_CODEC,
+                UpdateWanderingMaidCampBuildC2SPacket::handle);
 
         // 交易女仆
         registrar.playToClient(

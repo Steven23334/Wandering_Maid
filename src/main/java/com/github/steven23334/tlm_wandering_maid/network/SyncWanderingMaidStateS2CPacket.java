@@ -18,7 +18,8 @@ import java.util.List;
  * <p>The config book is opened entirely on the client, so the mod keeps a small
  * client-side cache in sync instead of opening a dedicated server-driven screen.</p>
  */
-public record SyncWanderingMaidStateS2CPacket(List<String> selectedModels, boolean enabled)
+public record SyncWanderingMaidStateS2CPacket(List<String> selectedModels, boolean enabled,
+                                              boolean campBuildAfterExpel)
         implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<SyncWanderingMaidStateS2CPacket> TYPE =
@@ -32,6 +33,7 @@ public record SyncWanderingMaidStateS2CPacket(List<String> selectedModels, boole
                     buf.writeVarInt(Math.min(pkt.selectedModels.size(), 512));
                     pkt.selectedModels.stream().limit(512).forEach(id -> buf.writeUtf(id, 256));
                     buf.writeBoolean(pkt.enabled);
+                    buf.writeBoolean(pkt.campBuildAfterExpel);
                 }
 
                 @Override
@@ -44,13 +46,14 @@ public record SyncWanderingMaidStateS2CPacket(List<String> selectedModels, boole
                     for (int i = 0; i < size; i++) {
                         models.add(buf.readUtf(256));
                     }
-                    return new SyncWanderingMaidStateS2CPacket(models, buf.readBoolean());
+                    return new SyncWanderingMaidStateS2CPacket(models, buf.readBoolean(), buf.readBoolean());
                 }
             };
 
     public static void handle(SyncWanderingMaidStateS2CPacket message, IPayloadContext context) {
         context.enqueueWork(() ->
-                WanderingMaidClientState.apply(message.enabled, message.selectedModels));
+                WanderingMaidClientState.apply(message.enabled, message.selectedModels,
+                        message.campBuildAfterExpel));
     }
 
     @Override

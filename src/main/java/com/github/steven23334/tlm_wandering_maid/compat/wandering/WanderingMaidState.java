@@ -5,7 +5,8 @@ public enum WanderingMaidState {
     RETRYING,
     WAITING,
     LEAVING,
-    REJECTED;
+    REJECTED,
+    SELF_RELIANT;
 
     public static WanderingMaidState parse(String value) {
         try {

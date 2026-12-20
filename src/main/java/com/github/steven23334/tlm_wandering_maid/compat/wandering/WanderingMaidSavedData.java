@@ -1,12 +1,17 @@
 package com.github.steven23334.tlm_wandering_maid.compat.wandering;
 
 import com.github.steven23334.tlm_wandering_maid.config.WanderingMaidConfig; // ★ 新增导入
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,6 +26,16 @@ public final class WanderingMaidSavedData extends SavedData {
 
     // ★ 将原来的 Set<UUID> disabledPlayers 替换为 Map 记录玩家明确的选择
     private final Map<UUID, Boolean> playerToggles = new HashMap<>();
+
+    /** Completed camp records, keyed by the maid's UUID so they survive taming/expulsion. */
+    private final Map<UUID, CampRecord> camps = new HashMap<>();
+
+    /** Per-player "allow camp building after expulsion" overrides. */
+    private final Map<UUID, Boolean> campBuildAfterExpelToggles = new HashMap<>();
+
+    /** A camp that was fully built for a maid, kept across adoption so expulsion can restore it. */
+    public record CampRecord(ResourceKey<Level> dimension, BlockPos origin, boolean platform, long builtAt) {
+    }
 
     public static WanderingMaidSavedData get(ServerLevel overworld) {
         return overworld.getDataStorage().computeIfAbsent(
@@ -76,6 +91,32 @@ public final class WanderingMaidSavedData extends SavedData {
             }
         }
 
+        // Camp records are deliberately not cleared when a maid is adopted, so a later
+        // expulsion can find and restore the camp she left behind.
+        ListTag campTags = tag.getList("Camps", Tag.TAG_COMPOUND);
+        for (int i = 0; i < campTags.size(); i++) {
+            CompoundTag entry = campTags.getCompound(i);
+            if (!entry.hasUUID("Maid")) {
+                continue;
+            }
+            ResourceLocation dimensionId = ResourceLocation.tryParse(entry.getString("Dimension"));
+            if (dimensionId == null || !entry.contains("Origin", Tag.TAG_LONG)) {
+                continue;
+            }
+            ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+            data.camps.put(entry.getUUID("Maid"), new CampRecord(
+                    dimension, BlockPos.of(entry.getLong("Origin")), entry.getBoolean("Platform"),
+                    entry.getLong("BuiltAt")));
+        }
+
+        ListTag campToggles = tag.getList("CampBuildAfterExpel", Tag.TAG_COMPOUND);
+        for (int i = 0; i < campToggles.size(); i++) {
+            CompoundTag entry = campToggles.getCompound(i);
+            if (entry.hasUUID("Player")) {
+                data.campBuildAfterExpelToggles.put(entry.getUUID("Player"), entry.getBoolean("Enabled"));
+            }
+        }
+
         return data;
     }
 
@@ -112,6 +153,27 @@ public final class WanderingMaidSavedData extends SavedData {
         tag.put("PlayerToggles", toggles);
 
         // 注意：不再写入 DisabledPlayers，因为已经迁移到了 PlayerToggles 中
+
+        ListTag campTags = new ListTag();
+        camps.forEach((maid, record) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Maid", maid);
+            entry.putString("Dimension", record.dimension().location().toString());
+            entry.putLong("Origin", record.origin().asLong());
+            entry.putBoolean("Platform", record.platform());
+            entry.putLong("BuiltAt", record.builtAt());
+            campTags.add(entry);
+        });
+        tag.put("Camps", campTags);
+
+        ListTag campToggles = new ListTag();
+        campBuildAfterExpelToggles.forEach((uuid, enabled) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Player", uuid);
+            entry.putBoolean("Enabled", enabled);
+            campToggles.add(entry);
+        });
+        tag.put("CampBuildAfterExpel", campToggles);
 
         return tag;
     }
@@ -166,6 +228,39 @@ public final class WanderingMaidSavedData extends SavedData {
      */
     public void setEnabledFor(UUID player, boolean enabled) {
         playerToggles.put(player, enabled);
+        setDirty();
+    }
+
+    /** The last fully built camp for this maid, if any. Records survive adoption. */
+    public Optional<CampRecord> camp(UUID maid) {
+        return Optional.ofNullable(camps.get(maid));
+    }
+
+    public void setCamp(UUID maid, CampRecord record) {
+        camps.put(maid, record);
+        setDirty();
+    }
+
+    public void removeCamp(UUID maid) {
+        if (camps.remove(maid) != null) {
+            setDirty();
+        }
+    }
+
+    /**
+     * Whether the player allows the mod to check and restore/build a camp after
+     * expelling a maid. Defaults to the server-side config value.
+     */
+    public boolean isCampBuildAfterExpel(UUID player) {
+        Boolean toggle = campBuildAfterExpelToggles.get(player);
+        if (toggle != null) {
+            return toggle;
+        }
+        return WanderingMaidConfig.WANDERING_MAID_CAMP_BUILD_AFTER_EXPEL_DEFAULT.get();
+    }
+
+    public void setCampBuildAfterExpel(UUID player, boolean enabled) {
+        campBuildAfterExpelToggles.put(player, enabled);
         setDirty();
     }
 }

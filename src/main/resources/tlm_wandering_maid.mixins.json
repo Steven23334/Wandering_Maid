@@ -4,7 +4,13 @@
   "package": "com.github.steven23334.tlm_wandering_maid.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "accessor.EntityMaidTameInvoker"
+    "accessor.EntityMaidTameInvoker",
+    "accessor.StructureTemplatePaletteAccessor",
+    "compat.MaidExpelManagerMixin",
+    "compat.MaidExpelNetworkMixin",
+    "tlm.EntityMaidSleepMixin",
+    "tlm.LivingEntitySetPosToBedMixin",
+    "tlm.MaidBedTaskMixin"
   ],
   "client": [],
   "server": []

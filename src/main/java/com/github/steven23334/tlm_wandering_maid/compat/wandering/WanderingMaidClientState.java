@@ -13,6 +13,7 @@ import java.util.List;
  */
 public final class WanderingMaidClientState {
     private static boolean enabled;
+    private static boolean campBuildAfterExpel;
     private static List<String> skinPool = List.of();
     private static boolean synced;
 
@@ -21,6 +22,10 @@ public final class WanderingMaidClientState {
 
     public static boolean isEnabled() {
         return enabled;
+    }
+
+    public static boolean isCampBuildAfterExpel() {
+        return campBuildAfterExpel;
     }
 
     public static List<String> skinPool() {
@@ -37,19 +42,27 @@ public final class WanderingMaidClientState {
         enabled = value;
     }
 
+    /** Local optimistic update; the server confirms it via a sync packet. */
+    public static void setCampBuildAfterExpel(boolean value) {
+        campBuildAfterExpel = value;
+    }
+
     /** Local update after the skin pool screen saves. */
     public static void setSkinPool(Collection<String> models) {
         skinPool = List.copyOf(models);
     }
 
-    public static void apply(boolean enabledValue, Collection<String> models) {
+    public static void apply(boolean enabledValue, Collection<String> models,
+                             boolean campBuildAfterExpelValue) {
         enabled = enabledValue;
+        campBuildAfterExpel = campBuildAfterExpelValue;
         skinPool = List.copyOf(models);
         synced = true;
     }
 
     public static void reset() {
         enabled = false;
+        campBuildAfterExpel = false;
         skinPool = List.of();
         synced = false;
     }

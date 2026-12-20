@@ -16,6 +16,7 @@ public final class WanderingMaidSync {
         WanderingMaidSavedData data = WanderingMaidSavedData.get(player.getServer().overworld());
         PacketDistributor.sendToPlayer(player, new SyncWanderingMaidStateS2CPacket(
                 data.skinPool(player.getUUID()),
-                data.isEnabledFor(player.getUUID())));
+                data.isEnabledFor(player.getUUID()),
+                data.isCampBuildAfterExpel(player.getUUID())));
     }
 }
